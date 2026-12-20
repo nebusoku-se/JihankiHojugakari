@@ -1926,7 +1926,7 @@ function showWeekReport() {
       "売上 ¥" + state.totalRevenue.toLocaleString() + "（売れた" + sold + "本・廃棄" + wasteTotal + "本・読みの精度" + Math.round(eff * 100) + "%）\n" +
       lines.join("\n") + "\n" +
       "目標 ¥" + state.target.toLocaleString() + (targetHit ? " 達成" : " まであと¥" + (state.target - state.totalRevenue).toLocaleString()) + "\n" +
-      "#自販機補充係";
+      "#自販機補充係\nhttps://nebusoku-se.github.io/JihankiHojugakari/";
     var btn = $("copyBtn");
     function done() { btn.textContent = "コピーした"; setTimeout(function(){ btn.textContent = "結果をコピー"; }, 1600); }
     function fallback() {
