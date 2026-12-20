@@ -9,8 +9,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="自販機補充係" />
 <meta property="og:description" content="天気と近くのイベントを読んで、自販機に飲み物を並べる1週間。月曜から金曜まで担当して、週報で称号が決まる。" />
-<meta name="twitter:card" content="summary" />
-<link rel="icon" href="data:," />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='7' fill='%23c81f2b'/%3E%3Crect x='17' y='12' width='22' height='30' rx='3' fill='%23fffdf6'/%3E%3Ccircle cx='46' cy='18' r='3.5' fill='%23ffd23f'/%3E%3Ccircle cx='46' cy='29' r='3.5' fill='%23fffdf6'/%3E%3Crect x='17' y='47' width='30' height='7' rx='3' fill='%238f1019'/%3E%3C/svg%3E" />
 <title>自販機補充係</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -813,6 +813,47 @@ function makeRegulars() {
 }
 var regulars = makeRegulars();
 
+/* records survive closing the page: week number, best/prev/cumulative
+   revenue, the regulars and where the calendar left off */
+var SAVE_KEY = "jihanki-hojugakari-v1";
+var savedStart = null;
+function loadSave() {
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    if (!d || !(d.weekNo >= 2)) return;
+    weekNo = d.weekNo;
+    cumulativeRevenue = d.cumulativeRevenue || 0;
+    bestRevenue = d.bestRevenue || 0;
+    prevRevenue = (typeof d.prevRevenue === "number") ? d.prevRevenue : null;
+    if (Array.isArray(d.regulars) && d.regulars.length === 5) {
+      d.regulars.forEach(function (r, i) {
+        if (r && r.drinkIdx >= 0 && r.drinkIdx < 6 && r.count >= 1 && r.count <= 5) {
+          regulars[i].drinkIdx = r.drinkIdx;
+          regulars[i].count = r.count;
+        }
+      });
+    }
+    if (d.nextStart && d.nextStart.month >= 1 && d.nextStart.month <= 12 &&
+        d.nextStart.date >= 1 && d.nextStart.date <= 31) savedStart = d.nextStart;
+    hintDone = true;
+  } catch (e) { /* private mode etc.: play without saving */ }
+}
+function writeSave(nextStart) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      weekNo: weekNo + 1,
+      cumulativeRevenue: cumulativeRevenue,
+      bestRevenue: bestRevenue,
+      prevRevenue: prevRevenue,
+      regulars: regulars.map(function (r) { return { drinkIdx: r.drinkIdx, count: r.count }; }),
+      nextStart: nextStart
+    }));
+  } catch (e) { /* ignore */ }
+}
+loadSave();
+
 var MONTH_DAYS = [31,28,31,30,31,30,31,31,30,31,30,31];
 function addDays(md, n) {
   var month = md.month, date = md.date + n;
@@ -822,13 +863,13 @@ function addDays(md, n) {
 
 function makeWeek(prev) {
   var start = prev ? addDays(prev.days[0], DAY_STEP * 5)
-                   : { month: randInt(1, 12), date: randInt(1, 28) };
+                   : savedStart || { month: randInt(1, 12), date: randInt(1, 28) };
   var front = rand(-4, 4);
   var eventPool = shuffle(EVENTS);
   /* first Monday of the first week is a clear, readable day: fine weather,
      an accurate forecast, and an event with an obvious favourite drink */
   var firstEvent = null;
-  if (!prev) {
+  if (!prev && weekNo === 1) {
     var s0 = seasonName(start.month);
     var want = s0 === "夏" ? "花火大会" : s0 === "冬" ? "大学の試験日" : "マラソン大会";
     for (var fi = 0; fi < eventPool.length; fi++) {
@@ -1864,6 +1905,7 @@ function showWeekReport() {
   cumulativeRevenue += state.totalRevenue;
   bestRevenue = Math.max(bestRevenue, state.totalRevenue);
   prevRevenue = state.totalRevenue;
+  writeSave(addDays(state.days[0], DAY_STEP * 5));
 
   $("sheet").innerHTML =
     '<div class="share-card">' +
@@ -1926,7 +1968,8 @@ function showWeekReport() {
       "売上 ¥" + state.totalRevenue.toLocaleString() + "（売れた" + sold + "本・廃棄" + wasteTotal + "本・読みの精度" + Math.round(eff * 100) + "%）\n" +
       lines.join("\n") + "\n" +
       "目標 ¥" + state.target.toLocaleString() + (targetHit ? " 達成" : " まであと¥" + (state.target - state.totalRevenue).toLocaleString()) + "\n" +
-      "#自販機補充係\nhttps://nebusoku-se.github.io/JihankiHojugakari/";
+      "#自販機補充係" +
+      (/^https?:$/.test(location.protocol) ? "\n" + location.origin + location.pathname : "");
     var btn = $("copyBtn");
     function done() { btn.textContent = "コピーした"; setTimeout(function(){ btn.textContent = "結果をコピー"; }, 1600); }
     function fallback() {
